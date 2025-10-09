@@ -7,7 +7,7 @@ import SummaryDisplay from "./components/SummaryDisplay";
 import SummaryHistory from "./components/SummaryHistory";
 import LoadingSpinner from "./components/LoadingSpinner";
 
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 const STORAGE_KEY = "screenplay_summary_history";
 const CURRENT_SUMMARY_KEY = "screenplay_current_summary";
 const APP_STATE_KEY = "screenplay_app_state";
@@ -132,7 +132,7 @@ function App() {
     }
 
     try {
-      const response = await axios.post(`${API_URL}/summarize.py`, formData, {
+      const response = await axios.post(`${API_URL}/summarize`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },

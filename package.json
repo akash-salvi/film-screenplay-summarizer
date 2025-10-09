@@ -11,7 +11,9 @@
     "backend:setup": "cd backend && chmod +x setup.sh && ./setup.sh",
     "backend:start": "cd backend && source venv/bin/activate && python app.py",
     "vercel:dev": "vercel dev",
-    "vercel:deploy": "vercel --prod"
+    "vercel:deploy": "vercel --prod",
+    "deploy:frontend": "npm run build && vercel --prod",
+    "deploy:backend": "echo 'Deploy backend to Render.com via GitHub integration'"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
