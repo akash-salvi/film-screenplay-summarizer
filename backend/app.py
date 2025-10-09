@@ -13,8 +13,6 @@ CORS(app)
 
 API_KEY = os.getenv("GEMINI_API_KEY", "YOUR_GEMINI_API_KEY") 
 
-print(API_KEY)
-
 gemini = dspy.LM(model='gemini/gemini-2.0-flash', api_key=API_KEY)
         
 # Configure DSPy to use this Language Model instance globally
