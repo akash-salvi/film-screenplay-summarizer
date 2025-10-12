@@ -51,9 +51,9 @@ class LowScoreAnalyzer(dspy.Signature):
     Format as plain text bullet points (use • not **). Be specific and helpful. One point per line. No markdown formatting.""")
 
 # Create predictors
-summarizer = dspy.ChainOfThought(ScreenplaySummarizer)
-scorer = dspy.ChainOfThought(ConfidenceScorer)
-low_score_analyzer = dspy.ChainOfThought(LowScoreAnalyzer)
+summarizer = dspy.Predict(ScreenplaySummarizer)
+scorer = dspy.Predict(ConfidenceScorer)
+low_score_analyzer = dspy.Predict(LowScoreAnalyzer)
 
 def extract_text_from_pdf(pdf_file, start_page, end_page):
     """Extract text from specific pages of a PDF."""
