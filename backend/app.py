@@ -4,12 +4,17 @@ import dspy
 from PyPDF2 import PdfReader
 import io
 import os
+import re
 from dotenv import load_dotenv
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
+
+# Configuration constants
+MAX_TEXT_LENGTH = 15000  # Approximate token limit for Gemini
+MAX_PAGES_PER_REQUEST = 50  # Reasonable page limit
 
 API_KEY = os.getenv("GEMINI_API_KEY", "YOUR_GEMINI_API_KEY") 
 
@@ -29,8 +34,10 @@ class ScreenplaySummarizer(dspy.Signature):
     tone = dspy.OutputField(desc="The overall tone and mood of the story so far")
 
 class ConfidenceScorer(dspy.Signature):
-    """Calculate confidence metrics for the summary quality. Return ONLY numeric scores from 0-100."""
+    """Calculate confidence metrics for the summary quality, evaluating how well the summary captures both current pages and previous context. Return ONLY numeric scores from 0-100."""
     screenplay_text = dspy.InputField(desc="The original screenplay text")
+    generated_summary = dspy.InputField(desc="The generated summary to evaluate")
+    previous_context = dspy.InputField(desc="Previous summary context if provided", default="")
     completeness_score = dspy.OutputField(desc="Overall completeness score as a number from 0-100")
     character_coverage_score = dspy.OutputField(desc="Character coverage score as a number from 0-100")
     plot_coherence_score = dspy.OutputField(desc="Plot coherence score as a number from 0-100")
@@ -55,21 +62,52 @@ summarizer = dspy.Predict(ScreenplaySummarizer)
 scorer = dspy.Predict(ConfidenceScorer)
 low_score_analyzer = dspy.Predict(LowScoreAnalyzer)
 
+def optimize_text_for_analysis(text, max_length=MAX_TEXT_LENGTH):
+    """Optimize text while preserving screenplay structure."""
+    if len(text) <= max_length:
+        return text
+    
+    # Remove excessive whitespace but preserve structure
+    text = re.sub(r'\n\s*\n\s*\n', '\n\n', text)
+    
+    # If still too long, truncate intelligently
+    if len(text) > max_length:
+        #Cut at paragraph boundaries
+        text = text[:max_length]
+        last_paragraph = text.rfind('\n\n')
+        if last_paragraph > max_length * 0.8:  # If we can keep 80% of content
+            text = text[:last_paragraph]
+    
+    return text
+
 def extract_text_from_pdf(pdf_file, start_page, end_page):
     """Extract text from specific pages of a PDF."""
-    pdf_reader = PdfReader(pdf_file)
-    total_pages = len(pdf_reader.pages)
-    
-    # Validate page range
-    if start_page < 1 or end_page > total_pages:
-        raise ValueError(f"Invalid page range. PDF has {total_pages} pages.")
-    
-    text = ""
-    for page_num in range(start_page - 1, end_page):
-        page = pdf_reader.pages[page_num]
-        text += page.extract_text() + "\n\n"
-    
-    return text, total_pages
+    try:
+        pdf_reader = PdfReader(pdf_file)
+        total_pages = len(pdf_reader.pages)
+        
+        # Validate page range
+        if start_page < 1 or end_page > total_pages:
+            raise ValueError(f"Invalid page range. PDF has {total_pages} pages.")
+        
+        if end_page - start_page + 1 > MAX_PAGES_PER_REQUEST:
+            raise ValueError(f"Page range too large. Maximum {MAX_PAGES_PER_REQUEST} pages per request.")
+        
+        text = ""
+        for page_num in range(start_page - 1, end_page):
+            page = pdf_reader.pages[page_num]
+            text += page.extract_text() + "\n\n"
+        
+        # Optimize text for analysis
+        text = optimize_text_for_analysis(text)
+        
+        if not text.strip():
+            raise ValueError("No readable text found in the specified pages.")
+        
+        return text, total_pages
+        
+    except Exception as e:
+        raise ValueError(f"Failed to extract text from PDF: {str(e)}")
 
 def extract_numeric_score(value):
     """Extract numeric score from a value, handling various formats."""
@@ -123,10 +161,20 @@ def summarize():
         
         if not file.filename.endswith('.pdf'):
             return jsonify({"error": "Only PDF files are supported"}), 400
-        
-        # Get page range
-        start_page = int(request.form.get('start_page', 1))
-        end_page = int(request.form.get('end_page', 20))
+
+        # Get and validate page range
+        try:
+            start_page = int(request.form.get('start_page', 1))
+            end_page = int(request.form.get('end_page', 20))
+            
+            if start_page < 1 or end_page < 1:
+                raise ValueError("Page numbers must be positive")
+            
+            if start_page > end_page:
+                raise ValueError("Start page must be less than or equal to end page")
+                
+        except (ValueError, TypeError) as e:
+            return jsonify({"error": "Invalid page range. Please provide valid page numbers."}), 400
         
         # Get previous summary context if provided
         previous_summary = request.form.get('previous_summary', '')
@@ -148,17 +196,22 @@ def summarize():
             context_string = f"PREVIOUS CONTENT ({previous_page_range}):\n{previous_summary}\n\nNOW SUMMARIZING {page_range}. Include the above previous content AND the new content in your summary to provide a complete, cumulative story overview."
         
         # Generate summary using DSPy
-        summary_result = summarizer(
-            screenplay_text=screenplay_text[:8000],  # Limit text length
-            page_range=page_range,
-            previous_context=context_string
-        )
+        try:
+            summary_result = summarizer(
+                screenplay_text=screenplay_text,
+                page_range=page_range,
+                previous_context=context_string
+            )
+        except Exception as e:
+            return jsonify({"error": "Failed to generate summary. Please try again."}), 500
         
-        # Calculate confidence scores
+        # Calculate confidence scores with full text, generated summary, and context
         confidence_result = scorer(
-            screenplay_text=screenplay_text[:4000]
+            screenplay_text=screenplay_text,
+            generated_summary=summary_result.summary,
+            previous_context=context_string,
         )
-        
+
         # Extract and normalize confidence metrics to ensure consistency
         metrics = {
             "Character Coverage": extract_numeric_score(confidence_result.character_coverage_score) or 75,
@@ -177,13 +230,13 @@ def summarize():
                 metrics_breakdown = "\n".join([f"{key}: {value}%" for key, value in metrics.items()])
                 
                 analyzer_result = low_score_analyzer(
-                    screenplay_text=screenplay_text[:3000],  # More context for better analysis
+                    screenplay_text=screenplay_text,
                     overall_score=f"{overall_confidence:.1f}%",
                     metrics=metrics_breakdown
                 )
                 low_score_reasons = analyzer_result.detailed_analysis
+                
             except Exception as e:
-                print(f"Error analyzing low score: {str(e)}")
                 # Provide basic fallback analysis
                 low_scores = [f"{k}: {v}%" for k, v in metrics.items() if v < 75]
                 if low_scores:
@@ -213,8 +266,7 @@ def summarize():
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     except Exception as e:
-        print(f"Error: {str(e)}")
-        return jsonify({"error": f"An error occurred: {str(e)}"}), 500
+        return jsonify({"error": "An unexpected error occurred. Please try again."}), 500
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
