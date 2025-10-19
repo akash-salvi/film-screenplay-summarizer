@@ -4,6 +4,8 @@ A modern, AI-powered web application that analyzes and summarizes film screenpla
 
 ![Film Screenplay Summarizer](https://img.shields.io/badge/React-19.1.1-blue) ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1.14-cyan) ![DSPy](https://img.shields.io/badge/DSPy-2.5.52-orange) ![Flask](https://img.shields.io/badge/Flask-3.0.0-green)
 
+<img width="1006" height="902" alt="image" src="https://github.com/user-attachments/assets/3ea26512-a659-43c9-8111-cc543343ffde" />
+
 ## ✨ Features
 
 - 📄 **PDF Upload**: Drag-and-drop or click to upload screenplay PDFs
