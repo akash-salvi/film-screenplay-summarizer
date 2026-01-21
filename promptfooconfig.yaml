@@ -1,0 +1,75 @@
+description: "Film Screenplay Summarizer Evaluation Tests"
+
+# Define the providers (AI models) to test
+providers:
+  - file://eval_summarizer.py
+
+# These test properties are applied to every test
+defaultTest:
+  assert:
+    # Ensure the assistant doesn't mention being an AI
+    - type: llm-rubric
+      value: |
+        Rate the summary on a scale of 1-10 based on:
+        1. Completeness: Does it capture all key elements from the screenplay?
+        2. Clarity: Is it well-written and easy to understand?
+        3. Character Development: Are main characters properly identified and described?
+        4. Plot Coherence: Does it logically connect events and maintain narrative flow?
+        5. Tone Accuracy: Does it capture the mood and atmosphere of the screenplay?
+      provider: google:gemini-2.0-flash
+      threshold: 8.0
+
+# Define test cases
+tests: file://test-files/generate_tests.js
+
+
+# Define evaluation criteria
+# evaluate:
+#   - type: llm-rubric
+#     name: "Summary Quality"
+#     criteria: |
+#       Rate the summary on a scale of 1-10 based on:
+#       1. Completeness: Does it capture all key elements from the screenplay?
+#       2. Clarity: Is it well-written and easy to understand?
+#       3. Character Development: Are main characters properly identified and described?
+#       4. Plot Coherence: Does it logically connect events and maintain narrative flow?
+#       5. Tone Accuracy: Does it capture the mood and atmosphere of the screenplay?
+
+#   - type: llm-rubric
+#     name: "Character Coverage"
+#     criteria: |
+#       Rate character identification and development on a scale of 1-10:
+#       1. Are all main characters identified by name?
+#       2. Are character relationships and roles clearly described?
+#       3. Is character dialogue and actions properly summarized?
+#       4. Does the summary maintain character consistency across pages?
+
+#   - type: llm-rubric
+#     name: "Plot Coherence"
+#     criteria: |
+#       Rate plot structure and flow on a scale of 1-10:
+#       1. Are key events in chronological order?
+#       2. Are cause-and-effect relationships clear?
+#       3. Does the summary maintain narrative tension?
+#       4. Are plot points logically connected?
+
+#   - type: llm-rubric
+#     name: "Context Integration"
+#     criteria: |
+#       Rate how well previous context is integrated on a scale of 1-10:
+#       1. Does the summary build upon previous context when provided?
+#       2. Are there no contradictions with previous summaries?
+#       3. Does it create a cohesive narrative flow?
+#       4. Are new information and previous context properly balanced?
+
+# output:
+#   format: table
+#   file: results.html
+
+report:
+  title: "Film Summarizer Evaluation Report"
+  include_charts: true
+  include_details: true
+  include_comparisons: true
+  output_file: "promptfoo/reports/film_summarizer_report.html"
+

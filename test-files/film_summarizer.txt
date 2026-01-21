@@ -1,0 +1,10 @@
+Analyze and summarize the following screenplay section with detailed insights.
+      
+Screenplay Text: {{screenplay_text}}
+Previous Context: {{previous_context}}
+
+Please provide:
+1. A concise, engaging summary that includes all content from the start through the current page range
+2. Main characters from the beginning through current pages
+3. Key plot events from the beginning through current pages  
+4. The overall tone and mood of the story so far

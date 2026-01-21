@@ -26,7 +26,6 @@ dspy.configure(lm=gemini)
 class ScreenplaySummarizer(dspy.Signature):
     """Analyze and summarize a screenplay section with detailed insights."""
     screenplay_text = dspy.InputField(desc="The screenplay text to summarize")
-    page_range = dspy.InputField(desc="The page range being summarized")
     previous_context = dspy.InputField(desc="Previous summary for cumulative context. If provided, create a CUMULATIVE summary that includes both the previous content AND the new content together", default="")
     summary = dspy.OutputField(desc="A concise, engaging CUMULATIVE summary that includes all content from the start through the current page range. If previous context is provided, integrate it with the new content to tell the complete story so far")
     main_characters = dspy.OutputField(desc="ALL main characters from the beginning through current pages")
@@ -141,6 +140,15 @@ def calculate_overall_confidence(metrics):
     
     return sum(scores) / len(scores) if scores else 75
 
+def eval_summarizer(screenplay_text, context_string=""):
+    print("Evaluating summarizer...")
+    summary_result = summarizer(
+        screenplay_text=screenplay_text,
+        previous_context=context_string
+    )
+
+    return summary_result.summary
+
 @app.route('/health', methods=['GET'])
 def health():
     """Health check endpoint."""
@@ -199,7 +207,6 @@ def summarize():
         try:
             summary_result = summarizer(
                 screenplay_text=screenplay_text,
-                page_range=page_range,
                 previous_context=context_string
             )
         except Exception as e:
